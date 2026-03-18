@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>見込点計算ツール（2026年3月改訂版）</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Helvetica Neue',Arial,'Hiragino Kaku Gothic ProN','Hiragino Sans',Meiryo,sans-serif;background:#f5f5f5;color:#222;font-size:14px;line-height:1.6}
+.container{max-width:780px;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1{font-size:20px;font-weight:700;margin-bottom:4px;color:#1a1a1a}
+.subtitle{font-size:13px;color:#666;margin-bottom:1.5rem}
+.section{background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:1rem 1.25rem;margin-bottom:1rem;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
+.section-title{font-size:13px;font-weight:700;color:#555;margin-bottom:12px;text-transform:none}
+select,input[type=number],input[type=text]{padding:6px 9px;font-size:13px;border:1px solid #ccc;border-radius:6px;background:#fff;color:#222;font-family:inherit}
+select:focus,input:focus{outline:2px solid #185FA5;border-color:#185FA5}
+input[type=number]{width:72px;text-align:right}
+.tabs{display:flex;gap:4px;margin-bottom:1rem;flex-wrap:wrap}
+.tab{padding:7px 16px;font-size:13px;border:1px solid #ccc;border-radius:6px;cursor:pointer;background:#fff;color:#555;font-family:inherit}
+.tab:hover{background:#f0f0f0}
+.tab.active{background:#185FA5;color:#fff;border-color:#185FA5}
+.rule-box{background:#e8f0fb;border-left:3px solid #185FA5;padding:10px 14px;font-size:12px;color:#174080;margin-top:10px;line-height:1.8;white-space:pre-wrap;border-radius:0 6px 6px 0}
+.result-card{background:#f7f9fc;border-radius:10px;padding:1.25rem;margin-top:1rem;border:1px solid #d0dcea}
+.result-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.result-item{background:#fff;border-radius:8px;padding:10px 12px;border:1px solid #e0e0e0}
+.result-item-label{font-size:11px;color:#777;margin-bottom:4px}
+.result-item-val{font-size:22px;font-weight:700;color:#1a1a1a}
+.result-item-sub{font-size:11px;color:#888;margin-top:2px}
+.obs-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.obs-label{font-size:12px;color:#555;min-width:56px}
+.note{font-size:11px;color:#999;margin-top:6px}
+.divider{border:none;border-top:1px solid #eee;margin:12px 0}
+.exam-header{display:grid;grid-template-columns:110px 64px 1fr 1fr 56px;gap:6px;padding:4px 0 8px;border-bottom:1px solid #eee}
+.exam-row{display:grid;grid-template-columns:110px 64px 1fr 1fr 56px;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid #f0f0f0}
+.exam-row:last-child{border-bottom:none}
+.col-label{font-size:11px;color:#777;text-align:center}
+.step-indicator{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:10px;font-weight:700;flex-shrink:0}
+.step-present{background:#d4edda;color:#155724}
+.step-absent{background:#f8d7da;color:#721c24}
+.input-cell{display:flex;align-items:center;justify-content:center;gap:3px}
+.disabled-input{opacity:0.35;pointer-events:none}
+.consec-result-card{background:#f7f9fc;border-radius:8px;padding:12px 14px;border:1px solid #d0dcea;margin-bottom:10px}
+.student-grid{display:grid;grid-template-columns:80px 80px 80px 1fr;gap:10px;align-items:end}
+@media(max-width:520px){.student-grid{grid-template-columns:1fr 1fr}.exam-header,.exam-row{grid-template-columns:90px 56px 1fr 1fr 48px}}
+.student-field{display:flex;flex-direction:column;gap:4px}
+.student-label{font-size:11px;color:#777}
+.dl-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 20px;font-size:13px;font-weight:700;background:#185FA5;color:#fff;border:none;border-radius:7px;cursor:pointer;margin-top:14px;font-family:inherit}
+.dl-btn:hover{background:#0d4a87}
+.dl-btn:disabled{opacity:0.5;cursor:not-allowed}
+.dl-status{font-size:12px;color:#555;margin-top:8px;min-height:18px}
+.dl-ok{color:#155724;font-weight:700}
+.dl-err{color:#721c24}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>見込点計算ツール（2026年3月改訂版）</h1>
+  <p class="subtitle">定期試験欠席者の見込点を自動算出します</p>
+
+  <div class="section">
+    <div class="section-title">生徒情報（任意）</div>
+    <div class="student-grid">
+      <div class="student-field"><span class="student-label">年</span><input type="text" id="st_year" placeholder="例：1" style="width:100%"></div>
+      <div class="student-field"><span class="student-label">組</span><input type="text" id="st_class" placeholder="例：A" style="width:100%"></div>
+      <div class="student-field"><span class="student-label">番</span><input type="text" id="st_num" placeholder="例：15" style="width:100%"></div>
+      <div class="student-field"><span class="student-label">氏名</span><input type="text" id="st_name" placeholder="例：山田 太郎" style="width:100%"></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="setTab('standard')">標準ケース</div>
+    <div class="tab" onclick="setTab('consecutive')">連続欠席</div>
+    <div class="tab" onclick="setTab('firstAbsent')">年度初回欠席</div>
+  </div>
+
+  <!-- 標準ケース -->
+  <div id="tab-standard">
+    <div class="section">
+      <div class="section-title">欠席の種類</div>
+      <select id="absType" onchange="updateAbsType()">
+        <option value="normal">通常欠席（係数 0.7）</option>
+        <option value="special">やむを得ない事情あり（係数 0.85）</option>
+        <option value="official">公欠・出停・忌引（分母から除外）</option>
+      </select>
+      <div id="officialNote" class="rule-box" style="display:none;margin-top:10px">公欠・出停・忌引の場合、該当試験は存在しなかったものとして計算します（分母から引く）。このツールでは見込点の算出は不要です。</div>
+    </div>
+    <div id="calcSection">
+      <div class="section">
+        <div class="section-title">受験済み試験の得点入力</div>
+        <p class="note" style="margin-bottom:10px">受験した試験の観点別得点・配点を入力してください（複数回受験済みの場合は合計値）。</p>
+        <div class="obs-row"><span class="obs-label">第1観点</span><span style="font-size:12px;color:#777">得点</span><input type="number" id="s_score1" min="0" placeholder="例：22" oninput="calcS()"><span style="font-size:12px;color:#777">配点</span><input type="number" id="s_max1" min="1" placeholder="例：35" oninput="calcS()"></div>
+        <div class="obs-row"><span class="obs-label">第2観点</span><span style="font-size:12px;color:#777">得点</span><input type="number" id="s_score2" min="0" placeholder="例：32" oninput="calcS()"><span style="font-size:12px;color:#777">配点</span><input type="number" id="s_max2" min="1" placeholder="例：65" oninput="calcS()"></div>
+      </div>
+      <div class="section">
+        <div class="section-title">欠席した試験の配点</div>
+        <div class="obs-row"><span class="obs-label">第1観点</span><span style="font-size:12px;color:#777">配点</span><input type="number" id="s_absMax1" min="0" placeholder="例：26" oninput="calcS()"></div>
+        <div class="obs-row"><span class="obs-label">第2観点</span><span style="font-size:12px;color:#777">配点</span><input type="number" id="s_absMax2" min="0" placeholder="例：74" oninput="calcS()"></div>
+      </div>
+      <div id="s_result" style="display:none">
+        <div class="result-card">
+          <div style="font-size:13px;color:#555;margin-bottom:8px;font-weight:700">算出結果</div>
+          <div class="result-grid">
+            <div class="result-item"><div class="result-item-label">第1観点　見込点</div><div class="result-item-val" id="s_res1">—</div><div class="result-item-sub" id="s_res1d"></div></div>
+            <div class="result-item"><div class="result-item-label">第2観点　見込点</div><div class="result-item-val" id="s_res2">—</div><div class="result-item-sub" id="s_res2d"></div></div>
+          </div>
+          <div id="s_formula" class="rule-box"></div>
+          <button class="dl-btn" onclick="downloadExcel('standard')">⬇ Excelでダウンロード</button>
+          <div class="dl-status" id="dl_s_status"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 連続欠席 -->
+  <div id="tab-consecutive" style="display:none">
+    <div class="section">
+      <div class="section-title">各試験の受験状況と得点入力</div>
+      <div class="exam-header">
+        <div></div><div class="col-label">状態</div><div class="col-label">第1観点<br>得点 / 配点</div><div class="col-label">第2観点<br>得点 / 配点</div><div class="col-label">係数</div>
+      </div>
+      <div id="examRows"></div>
+      <p class="note" style="margin-top:8px">※ 欠席回の得点は空欄のまま、配点のみ入力してください。</p>
+    </div>
+    <div id="c_resultSection" style="display:none">
+      <div class="section">
+        <div class="section-title">欠席回ごとの見込点</div>
+        <div id="c_resultCards"></div>
+        <button class="dl-btn" onclick="downloadExcel('consecutive')">⬇ Excelでダウンロード</button>
+        <div class="dl-status" id="dl_c_status"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 年度初回欠席 -->
+  <div id="tab-firstAbsent" style="display:none">
+    <div class="section">
+      <div class="section-title">年度初回（または単発科目）の欠席 — 遡及算出</div>
+      <p class="note" style="margin-bottom:10px">欠席時点では保留し、次に受験した試験の得点率をもとに遡って算出します。</p>
+      <div style="font-size:13px;color:#555;margin-bottom:8px">次に受験した試験の得点・配点</div>
+      <div class="obs-row"><span class="obs-label">第1観点</span><span style="font-size:12px;color:#777">得点</span><input type="number" id="f_score1" min="0" placeholder="例：18" oninput="calcF()"><span style="font-size:12px;color:#777">配点</span><input type="number" id="f_max1" min="1" placeholder="例：35" oninput="calcF()"></div>
+      <div class="obs-row"><span class="obs-label">第2観点</span><span style="font-size:12px;color:#777">得点</span><input type="number" id="f_score2" min="0" placeholder="例：40" oninput="calcF()"><span style="font-size:12px;color:#777">配点</span><input type="number" id="f_max2" min="1" placeholder="例：65" oninput="calcF()"></div>
+      <hr class="divider">
+      <div style="font-size:13px;color:#555;margin-bottom:8px">欠席した試験の配点</div>
+      <div class="obs-row"><span class="obs-label">第1観点</span><input type="number" id="f_absMax1" min="0" placeholder="例：26" oninput="calcF()"><span class="obs-label" style="min-width:40px">第2観点</span><input type="number" id="f_absMax2" min="0" placeholder="例：74" oninput="calcF()"></div>
+      <div style="margin-top:10px"><select id="f_absType" onchange="calcF()"><option value="normal">通常欠席（係数 0.7）</option><option value="special">やむを得ない事情あり（係数 0.85）</option></select></div>
+    </div>
+    <div id="f_result" style="display:none">
+      <div class="result-card">
+        <div style="font-size:13px;color:#555;margin-bottom:8px;font-weight:700">遡及算出結果</div>
+        <div class="result-grid">
+          <div class="result-item"><div class="result-item-label">第1観点　見込点</div><div class="result-item-val" id="f_res1">—</div><div class="result-item-sub" id="f_res1d"></div></div>
+          <div class="result-item"><div class="result-item-label">第2観点　見込点</div><div class="result-item-val" id="f_res2">—</div><div class="result-item-sub" id="f_res2d"></div></div>
+        </div>
+        <div id="f_formula" class="rule-box"></div>
+        <button class="dl-btn" onclick="downloadExcel('firstAbsent')">⬇ Excelでダウンロード</button>
+        <div class="dl-status" id="dl_f_status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const EXAM_NAMES=['1学期中間','1学期期末','2学期中間','2学期期末','3学期'];
+const N=5;
+const cState={
+  status:['present','absent','absent','absent','absent'],
+  score1:[null,null,null,null,null],
+  max1:[null,null,null,null,null],
+  score2:[null,null,null,null,null],
+  max2:[null,null,null,null,null],
+  coeff:['0.7','0.7','0.7','0.7','0.7']
+};
+let sResult=null,cResults=null,fResult=null;
+
+function gv(id){return document.getElementById(id).value||'';}
+function getStudent(){return{year:gv('st_year'),cls:gv('st_class'),num:gv('st_num'),name:gv('st_name')};}
+function setTab(t){
+  ['standard','consecutive','firstAbsent'].forEach(id=>{document.getElementById('tab-'+id).style.display='none';});
+  document.getElementById('tab-'+t).style.display='block';
+  document.querySelectorAll('.tab').forEach((el,i)=>{el.classList.toggle('active',['standard','consecutive','firstAbsent'][i]===t);});
+}
+function getNum(id){const v=parseFloat(document.getElementById(id).value);return isNaN(v)?null:v;}
+function floorPct(s,m){if(s===null||m===null||m===0)return null;return Math.floor((s/m)*100);}
+
+/* ---- 標準ケース ---- */
+function updateAbsType(){
+  const t=document.getElementById('absType').value;
+  document.getElementById('officialNote').style.display=t==='official'?'block':'none';
+  document.getElementById('calcSection').style.display=t==='official'?'none':'block';
+  calcS();
+}
+function calcS(){
+  const t=document.getElementById('absType').value;
+  if(t==='official'){sResult=null;return;}
+  const k=t==='special'?0.85:0.7,kl=t==='special'?'0.85（やむを得ない事情）':'0.7';
+  const s1=getNum('s_score1'),m1=getNum('s_max1'),s2=getNum('s_score2'),m2=getNum('s_max2');
+  const am1=getNum('s_absMax1'),am2=getNum('s_absMax2');
+  const p1=floorPct(s1,m1),p2=floorPct(s2,m2);
+  const ok=p1!==null&&p2!==null&&am1!==null&&am2!==null;
+  document.getElementById('s_result').style.display=ok?'block':'none';
+  if(!ok){sResult=null;return;}
+  const r1=Math.floor(am1*(p1/100)*k),r2=Math.floor(am2*(p2/100)*k);
+  sResult={r1,r2,p1,p2,am1,am2,k,kl,s1,m1,s2,m2};
+  document.getElementById('s_res1').textContent=r1+'点';
+  document.getElementById('s_res2').textContent=r2+'点';
+  document.getElementById('s_res1d').textContent=`${am1}×${p1}%×${kl}`;
+  document.getElementById('s_res2d').textContent=`${am2}×${p2}%×${kl}`;
+  document.getElementById('s_formula').textContent=
+    `計算式：見込点＝配点×得点率×${kl}\n第1観点：${am1}×${p1}%×${kl}＝${r1}点\n第2観点：${am2}×${p2}%×${kl}＝${r2}点\n（小数点以下切り捨て）`;
+}
+
+/* ---- 連続欠席 ---- */
+function buildRows(){
+  const container=document.getElementById('examRows');container.innerHTML='';
+  for(let i=0;i<N;i++){
+    const row=document.createElement('div');row.className='exam-row';
+    const nc=document.createElement('div');nc.style.cssText='display:flex;align-items:center;gap:5px';
+    const dot=document.createElement('span');dot.className='step-indicator step-'+cState.status[i];dot.textContent=i+1;
+    const nm=document.createElement('span');nm.style.cssText='font-size:12px;color:#222';nm.textContent=EXAM_NAMES[i];
+    nc.appendChild(dot);nc.appendChild(nm);
+    const sc=document.createElement('div');sc.className='input-cell';
+    const sel=document.createElement('select');sel.style.cssText='font-size:12px;padding:3px 5px;width:58px';
+    sel.innerHTML=`<option value="present"${cState.status[i]==='present'?' selected':''}>受験</option><option value="absent"${cState.status[i]==='absent'?' selected':''}>欠席</option>`;
+    sel.addEventListener('change',e=>{cState.status[i]=e.target.value;rebuildAndCalcC();});sc.appendChild(sel);
+    const o1=document.createElement('div');o1.className='input-cell';
+    o1.appendChild(makeInp(i,'score1',cState.status[i]==='present'));
+    o1.appendChild(Object.assign(document.createElement('span'),{textContent:'/',style:'font-size:11px;color:#aaa;margin:0 2px'}));
+    o1.appendChild(makeInp(i,'max1',true));
+    const o2=document.createElement('div');o2.className='input-cell';
+    o2.appendChild(makeInp(i,'score2',cState.status[i]==='present'));
+    o2.appendChild(Object.assign(document.createElement('span'),{textContent:'/',style:'font-size:11px;color:#aaa;margin:0 2px'}));
+    o2.appendChild(makeInp(i,'max2',true));
+    const cc=document.createElement('div');cc.className='input-cell';
+    if(cState.status[i]==='absent'){
+      const cs=document.createElement('select');cs.style.cssText='font-size:12px;padding:3px 4px;width:52px';
+      cs.innerHTML=`<option value="0.7"${cState.coeff[i]==='0.7'?' selected':''}>0.7</option><option value="0.85"${cState.coeff[i]==='0.85'?' selected':''}>0.85</option>`;
+      cs.addEventListener('change',e=>{cState.coeff[i]=e.target.value;calcC();});cc.appendChild(cs);
+    } else {
+      cc.innerHTML='<span style="font-size:12px;color:#bbb">—</span>';
+    }
+    row.appendChild(nc);row.appendChild(sc);row.appendChild(o1);row.appendChild(o2);row.appendChild(cc);container.appendChild(row);
+  }
+}
+function makeInp(i,field,editable){
+  const inp=document.createElement('input');inp.type='number';inp.min=0;
+  inp.style.cssText='width:44px;font-size:12px;padding:3px 4px;text-align:right;border:1px solid #ccc;border-radius:5px';
+  if(cState[field][i]!==null)inp.value=cState[field][i];
+  if(!editable){inp.placeholder='—';inp.classList.add('disabled-input');inp.tabIndex=-1;}
+  else inp.placeholder='0';
+  inp.addEventListener('input',e=>{const v=parseFloat(e.target.value);cState[field][i]=isNaN(v)?null:v;calcC();});
+  return inp;
+}
+function rebuildAndCalcC(){buildRows();calcC();}
+function calcC(){
+  const results=[];let cs1=0,cm1=0,cs2=0,cm2=0,hasPresent=false;
+  for(let i=0;i<N;i++){
+    if(cState.status[i]==='present'){
+      const s1=cState.score1[i],m1=cState.max1[i],s2=cState.score2[i],m2=cState.max2[i];
+      if(s1!==null&&m1){cs1+=s1;cm1+=m1;}
+      if(s2!==null&&m2){cs2+=s2;cm2+=m2;}
+      hasPresent=true;results.push({idx:i,type:'present'});
+    } else {
+      const am1=cState.max1[i],am2=cState.max2[i],k=parseFloat(cState.coeff[i]);
+      if(!hasPresent||cm1===0||cm2===0||am1===null||am2===null){results.push({idx:i,type:'absent',pending:true});continue;}
+      const p1=floorPct(cs1,cm1),p2=floorPct(cs2,cm2);
+      const r1=Math.floor(am1*(p1/100)*k),r2=Math.floor(am2*(p2/100)*k);
+      results.push({idx:i,type:'absent',r1,r2,p1,p2,am1,am2,k,cs1,cm1,cs2,cm2});
+      cs1+=r1;cm1+=am1;cs2+=r2;cm2+=am2;
+    }
+  }
+  cResults=results;renderC(results);
+}
+function renderC(results){
+  const absent=results.filter(r=>r.type==='absent'&&!r.pending&&r.r1!==undefined);
+  const sec=document.getElementById('c_resultSection');if(absent.length===0){sec.style.display='none';return;}
+  sec.style.display='block';const container=document.getElementById('c_resultCards');container.innerHTML='';
+  absent.forEach(r=>{
+    const card=document.createElement('div');card.className='consec-result-card';
+    card.innerHTML=`<div style="font-size:13px;font-weight:700;color:#1a1a1a;margin-bottom:8px">${EXAM_NAMES[r.idx]}（欠席）</div>
+    <div class="result-grid">
+      <div class="result-item"><div class="result-item-label">第1観点　見込点</div><div class="result-item-val">${r.r1}点</div><div class="result-item-sub">${r.am1}×${r.p1}%×${r.k}</div></div>
+      <div class="result-item"><div class="result-item-label">第2観点　見込点</div><div class="result-item-val">${r.r2}点</div><div class="result-item-sub">${r.am2}×${r.p2}%×${r.k}</div></div>
+    </div>
+    <div class="rule-box">使用した平均得点率の根拠\n第1観点：累計得点 ${r.cs1} ÷ 累計配点 ${r.cm1} → ${r.p1}%\n第2観点：累計得点 ${r.cs2} ÷ 累計配点 ${r.cm2} → ${r.p2}%</div>`;
+    container.appendChild(card);
+  });
+}
+
+/* ---- 年度初回欠席 ---- */
+function calcF(){
+  const k=document.getElementById('f_absType').value==='special'?0.85:0.7;
+  const kl=document.getElementById('f_absType').value==='special'?'0.85（やむを得ない事情）':'0.7';
+  const s1=getNum('f_score1'),m1=getNum('f_max1'),s2=getNum('f_score2'),m2=getNum('f_max2');
+  const am1=getNum('f_absMax1'),am2=getNum('f_absMax2');
+  const p1=floorPct(s1,m1),p2=floorPct(s2,m2);
+  const ok=p1!==null&&p2!==null&&am1!==null&&am2!==null;
+  document.getElementById('f_result').style.display=ok?'block':'none';
+  if(!ok){fResult=null;return;}
+  const r1=Math.floor(am1*(p1/100)*k),r2=Math.floor(am2*(p2/100)*k);
+  fResult={r1,r2,p1,p2,am1,am2,k,kl,s1,m1,s2,m2};
+  document.getElementById('f_res1').textContent=r1+'点';
+  document.getElementById('f_res2').textContent=r2+'点';
+  document.getElementById('f_res1d').textContent=`次試験得点率${p1}%`;
+  document.getElementById('f_res2d').textContent=`次試験得点率${p2}%`;
+  document.getElementById('f_formula').textContent=
+    `計算式：見込点＝配点×（次に受験した試験の得点率）×${kl}\n第1観点：${am1}×${p1}%×${kl}＝${r1}点\n第2観点：${am2}×${p2}%×${kl}＝${r2}点\n（小数点以下切り捨て）`;
+}
+
+/* ===== Excel出力（SheetJS使用） ===== */
+function downloadExcel(mode){
+  const btnStatId = mode==='standard'?'dl_s_status':mode==='consecutive'?'dl_c_status':'dl_f_status';
+  const statusEl = document.getElementById(btnStatId);
+
+  const student = getStudent();
+  const today = new Date();
+  const dateStr = `${today.getFullYear()}年${today.getMonth()+1}月${today.getDate()}日`;
+  const studentStr = [
+    student.year?student.year+'年':'',
+    student.cls?student.cls+'組':'',
+    student.num?student.num+'番':'',
+    student.name||''
+  ].join(' ').trim() || '（未入力）';
+  const modeLabel = mode==='standard'?'標準ケース':mode==='consecutive'?'連続欠席':'年度初回欠席（遡及算出）';
+
+  const wb = XLSX.utils.book_new();
+  const wsData = [];
+
+  // ヘルパー: セルオブジェクト生成
+  function c(v,t){return {v:v,t:t||'s'};}
+  function cn(v){return {v:v,t:'n'};}
+
+  // タイトル行
+  wsData.push(['見込点算出記録','','','','','','','']);
+  wsData.push([]);
+  wsData.push(['算出日',dateStr,'','','種別',modeLabel,'','']);
+  wsData.push(['氏名',student.name||'—','','','年　組　番',studentStr,'','']);
+  wsData.push([]);
+  wsData.push(['■ 計算詳細','','','','','','','']);
+  wsData.push([]);
+
+  const headerCols = ['','受験済み得点','受験済み配点','得点率（切捨）','欠席試験配点','係数','計算式','見込点'];
+  const headerColsCum = ['','累計得点','累計配点','得点率（切捨）','欠席試験配点','係数','計算式','見込点'];
+  const headerColsF = ['','次試験得点','次試験配点','得点率（切捨）','欠席試験配点','係数','計算式','見込点'];
+
+  function addObsRows(label, score, maxScore, pct, absMax, k, result, hdr){
+    wsData.push(hdr);
+    wsData.push([label, score, maxScore, pct+'%', absMax, String(k), `${absMax}×${pct}%×${k}`, result]);
+    wsData.push([]);
+  }
+
+  if(mode==='standard'){
+    if(!sResult){statusEl.textContent='先に計算を完了してください';return;}
+    const d=sResult;
+    addObsRows('第1観点',d.s1,d.m1,d.p1,d.am1,d.k,d.r1,headerCols);
+    addObsRows('第2観点',d.s2,d.m2,d.p2,d.am2,d.k,d.r2,headerCols);
+  } else if(mode==='consecutive'){
+    if(!cResults){statusEl.textContent='先に計算を完了してください';return;}
+    const absent=cResults.filter(r=>r.type==='absent'&&!r.pending&&r.r1!==undefined);
+    if(absent.length===0){statusEl.textContent='欠席回の結果がありません';return;}
+    absent.forEach(r=>{
+      wsData.push([`● ${EXAM_NAMES[r.idx]}（欠席）`,'','','','','','','']);
+      addObsRows('第1観点',r.cs1,r.cm1,r.p1,r.am1,r.k,r.r1,headerColsCum);
+      addObsRows('第2観点',r.cs2,r.cm2,r.p2,r.am2,r.k,r.r2,headerColsCum);
+    });
+  } else {
+    if(!fResult){statusEl.textContent='先に計算を完了してください';return;}
+    const d=fResult;
+    addObsRows('第1観点',d.s1,d.m1,d.p1,d.am1,d.k,d.r1,headerColsF);
+    addObsRows('第2観点',d.s2,d.m2,d.p2,d.am2,d.k,d.r2,headerColsF);
+  }
+
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+  // 列幅設定（A4縦に収まるよう調整）
+  ws['!cols']=[{wch:12},{wch:10},{wch:10},{wch:12},{wch:10},{wch:6},{wch:18},{wch:8}];
+
+  // セル結合
+  const merges=[
+    {s:{r:0,c:0},e:{r:0,c:7}},  // タイトル
+    {s:{r:5,c:0},e:{r:5,c:7}},  // ■計算詳細
+  ];
+  ws['!merges']=merges;
+
+  // ページ設定（A4縦）
+  ws['!pageSetup']={paperSize:9,orientation:'portrait',fitToWidth:1,fitToHeight:0};
+
+  XLSX.utils.book_append_sheet(wb,ws,'見込点算出');
+  const fname=`見込点算出_${student.name||'未入力'}_${today.getFullYear()}${String(today.getMonth()+1).padStart(2,'0')}${String(today.getDate()).padStart(2,'0')}.xlsx`;
+
+  try{
+    XLSX.writeFile(wb,fname);
+    statusEl.className='dl-status dl-ok';
+    statusEl.textContent='✓ ダウンロードしました：'+fname;
+    setTimeout(()=>{statusEl.textContent='';statusEl.className='dl-status';},5000);
+  } catch(e){
+    statusEl.className='dl-status dl-err';
+    statusEl.textContent='エラーが発生しました: '+e.message;
+  }
+}
+
+// 初期化
+buildRows();calcC();
+</script>
+</body>
+</html>
