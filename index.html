@@ -126,8 +126,10 @@ input[type=number]{width:72px;text-align:right}
 .settings-btn{padding:6px 14px;font-size:12px;font-weight:700;background:#185FA5;color:#fff;border:none;border-radius:6px;cursor:pointer;font-family:inherit;margin-top:6px;align-self:flex-end}
 .settings-btn:hover{background:#0d4a87}
 .settings-status{font-size:11px;margin-top:6px;min-height:16px;white-space:pre-wrap;line-height:1.7}
-/* 一般公開用：保存のボタンを表示しない（プログラム本体は変えていない） */
-#sv_s,#sn_s,#sv_c,#sn_c,#sv_f,#sn_f{display:none !important}
+/* 一般公開用：保存まわりの表示をすべて隠す（プログラム本体は変えていない） */
+#sv_s,#sn_s,#sv_c,#sn_c,#sv_f,#sn_f{display:none !important}   /* 保存のボタン */
+#settingsToggleBtn{display:none !important}                    /* ⚙ GitHub設定 */
+.tab-students{display:none !important}                         /* 👤 生徒一覧のタブ */
 </style>
 </head>
 <body>
